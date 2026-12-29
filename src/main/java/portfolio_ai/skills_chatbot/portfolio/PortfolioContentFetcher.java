@@ -37,13 +37,6 @@ public class PortfolioContentFetcher {
         }
     }
 
-    /**
-     * Fetches one JSON resource file's raw text content from the private GitHub repository.
-     *
-     * @param filename the file name under {@code src/resources/} in the portfolio-webpage repo (e.g. "experience_data.json")
-     * @return the raw JSON text
-     * @throws PortfolioContentFetchException if the request fails or returns a non-2xx status
-     */
     public String fetchJsonResource(String filename) {
         String uri = String.format(
                 "https://api.github.com/repos/%s/%s/contents/src/resources/%s?ref=%s",
