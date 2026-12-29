@@ -3,6 +3,7 @@ package portfolio_ai.skills_chatbot.ask;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
+import portfolio_ai.skills_chatbot.portfolio.PortfolioContentService;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -16,6 +17,7 @@ class AskServiceTest {
     private ChatClient chatClient;
     private ChatClient.ChatClientRequestSpec requestSpec;
     private ChatClient.CallResponseSpec callResponseSpec;
+    private PortfolioContentService portfolioContentService;
 
     private AskService askService;
 
@@ -25,24 +27,48 @@ class AskServiceTest {
         chatClient = mock(ChatClient.class);
         requestSpec = mock(ChatClient.ChatClientRequestSpec.class);
         callResponseSpec = mock(ChatClient.CallResponseSpec.class);
+        portfolioContentService = mock(PortfolioContentService.class);
 
-        when(chatClientBuilder.defaultSystem(any(String.class))).thenReturn(chatClientBuilder);
         when(chatClientBuilder.build()).thenReturn(chatClient);
-
         when(chatClient.prompt()).thenReturn(requestSpec);
+        when(requestSpec.system(any(String.class))).thenReturn(requestSpec);
         when(requestSpec.user(any(String.class))).thenReturn(requestSpec);
         when(requestSpec.call()).thenReturn(callResponseSpec);
 
-        askService = new AskService(chatClientBuilder);
+        askService = new AskService(chatClientBuilder, portfolioContentService);
     }
 
     @Test
-    void askReturnsModelContentForQuestion() {
+    void askUsesGroundedSystemPromptWhenContextIsPresent() {
+        when(portfolioContentService.getContext()).thenReturn("=== Resume ===\nAkhil's background.");
         when(callResponseSpec.content()).thenReturn("Akhil has backend engineering experience.");
 
         String result = askService.ask("What is Akhil's experience?");
 
         assertThat(result).isEqualTo("Akhil has backend engineering experience.");
+        verify(requestSpec).system(
+                "You are an assistant answering questions about Akhil Maram's professional background. "
+                        + "Use the following information:\n=== Resume ===\nAkhil's background.");
         verify(requestSpec).user("What is Akhil's experience?");
+    }
+
+    @Test
+    void askFallsBackToGenericSystemPromptWhenContextIsEmpty() {
+        when(portfolioContentService.getContext()).thenReturn("");
+        when(callResponseSpec.content()).thenReturn("I can help with general questions.");
+
+        askService.ask("What is Akhil's experience?");
+
+        verify(requestSpec).system("You are a helpful assistant.");
+    }
+
+    @Test
+    void askFallsBackToGenericSystemPromptWhenContextIsWhitespaceOnly() {
+        when(portfolioContentService.getContext()).thenReturn("   ");
+        when(callResponseSpec.content()).thenReturn("I can help with general questions.");
+
+        askService.ask("What is Akhil's experience?");
+
+        verify(requestSpec).system("You are a helpful assistant.");
     }
 }
