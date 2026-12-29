@@ -20,7 +20,7 @@ repositories {
 dependencies {
 	implementation(platform("org.springframework.ai:spring-ai-bom:2.1.0"))
 	implementation("org.springframework.boot:spring-boot-starter-webmvc")
-	implementation("org.springframework.ai:spring-ai-starter-model-openai")
+	implementation("org.springframework.ai:spring-ai-starter-model-google-genai")
 	testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
