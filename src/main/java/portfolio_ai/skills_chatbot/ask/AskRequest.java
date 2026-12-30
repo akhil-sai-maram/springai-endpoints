@@ -8,6 +8,7 @@ public record AskRequest(
         @NonNull
         @NotBlank
         @Size(max = 1000)
-        String question
+        String question,
+        String conversationId
 ) {
 }

@@ -8,6 +8,8 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -27,7 +29,7 @@ class AskRateLimitFilterTest {
 
     @Test
     void blocksRequestsExceedingConfiguredLimitForSameClient() throws Exception {
-        given(askService.ask("What is Akhil's experience?")).willReturn("An answer.");
+        given(askService.ask(eq("What is Akhil's experience?"), any())).willReturn("An answer.");
 
         mvc.perform(postAsk()).andExpect(status().isOk());
         mvc.perform(postAsk()).andExpect(status().isOk());

@@ -10,6 +10,8 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -29,7 +31,7 @@ class AskControllerTest {
 
     @Test
     void returnsAnswerForQuestion() throws Exception {
-        given(askService.ask("What is Akhil's experience?"))
+        given(askService.ask(eq("What is Akhil's experience?"), any()))
                 .willReturn("Akhil has experience in backend engineering.");
 
         mvc.perform(post("/ask")
@@ -37,6 +39,28 @@ class AskControllerTest {
                         .content("{\"question\":\"What is Akhil's experience?\"}"))
                 .andExpect(status().isOk())
                 .andExpect(content().string("Akhil has experience in backend engineering."));
+    }
+
+    @Test
+    void generatesAndReturnsConversationIdWhenNotSupplied() throws Exception {
+        given(askService.ask(eq("Hi"), any())).willReturn("Hello!");
+
+        mvc.perform(post("/ask")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"question\":\"Hi\"}"))
+                .andExpect(status().isOk())
+                .andExpect(header().exists("X-Conversation-Id"));
+    }
+
+    @Test
+    void echoesBackSuppliedConversationIdAndPassesItToAskService() throws Exception {
+        given(askService.ask("Hi again", "conv-123")).willReturn("Hello again!");
+
+        mvc.perform(post("/ask")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"question\":\"Hi again\",\"conversationId\":\"conv-123\"}"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Conversation-Id", "conv-123"));
     }
 
     @Test
