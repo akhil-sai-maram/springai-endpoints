@@ -1,5 +1,6 @@
 package portfolio_ai.skills_chatbot.ask;
 
+import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -17,7 +18,7 @@ public class AskController {
     }
 
     @PostMapping(value = "/ask", produces = MediaType.TEXT_PLAIN_VALUE)
-    public String ask(@RequestBody AskRequest request) {
+    public String ask(@Valid @RequestBody AskRequest request) {
         return askService.ask(request.question());
     }
 }

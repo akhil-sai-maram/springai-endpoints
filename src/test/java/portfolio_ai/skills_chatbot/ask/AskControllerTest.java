@@ -55,4 +55,22 @@ class AskControllerTest {
                         .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, HttpMethod.POST.name()))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void rejectsBlankQuestion() throws Exception {
+        mvc.perform(post("/ask")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"question\":\"\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rejectsQuestionLongerThanMaxLength() throws Exception {
+        String tooLong = "a".repeat(1001);
+
+        mvc.perform(post("/ask")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"question\":\"" + tooLong + "\"}"))
+                .andExpect(status().isBadRequest());
+    }
 }
