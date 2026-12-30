@@ -3,6 +3,8 @@ package portfolio_ai.skills_chatbot.ask;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.Resource;
 import portfolio_ai.skills_chatbot.portfolio.PortfolioContentService;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -18,6 +20,7 @@ class AskServiceTest {
     private ChatClient.ChatClientRequestSpec requestSpec;
     private ChatClient.CallResponseSpec callResponseSpec;
     private PortfolioContentService portfolioContentService;
+    private Resource systemPromptResource;
 
     private AskService askService;
 
@@ -28,6 +31,7 @@ class AskServiceTest {
         requestSpec = mock(ChatClient.ChatClientRequestSpec.class);
         callResponseSpec = mock(ChatClient.CallResponseSpec.class);
         portfolioContentService = mock(PortfolioContentService.class);
+        systemPromptResource = new ByteArrayResource("You are an assistant. Context: {Context}".getBytes());
 
         when(chatClientBuilder.build()).thenReturn(chatClient);
         when(chatClient.prompt()).thenReturn(requestSpec);
@@ -35,20 +39,18 @@ class AskServiceTest {
         when(requestSpec.user(any(String.class))).thenReturn(requestSpec);
         when(requestSpec.call()).thenReturn(callResponseSpec);
 
-        askService = new AskService(chatClientBuilder, portfolioContentService);
+        askService = new AskService(chatClientBuilder, portfolioContentService, systemPromptResource);
     }
 
     @Test
-    void askUsesGroundedSystemPromptWhenContextIsPresent() {
-        when(portfolioContentService.getContext()).thenReturn("=== Resume ===\nAkhil's background.");
+    void askUsesGroundedSystemPromptRenderedFromTemplateWhenContextIsPresent() {
+        when(portfolioContentService.getContext()).thenReturn("Akhil's background.");
         when(callResponseSpec.content()).thenReturn("Akhil has backend engineering experience.");
 
         String result = askService.ask("What is Akhil's experience?");
 
         assertThat(result).isEqualTo("Akhil has backend engineering experience.");
-        verify(requestSpec).system(
-                "You are an assistant answering questions about Akhil Maram's professional background. "
-                        + "Use the following information:\n=== Resume ===\nAkhil's background.");
+        verify(requestSpec).system("You are an assistant. Context: Akhil's background.");
         verify(requestSpec).user("What is Akhil's experience?");
     }
 

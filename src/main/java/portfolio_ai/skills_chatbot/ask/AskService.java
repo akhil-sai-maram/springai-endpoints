@@ -1,8 +1,13 @@
 package portfolio_ai.skills_chatbot.ask;
 
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.prompt.SystemPromptTemplate;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
 import portfolio_ai.skills_chatbot.portfolio.PortfolioContentService;
 import org.springframework.stereotype.Service;
+
+import java.util.Map;
 
 @Service
 public class AskService {
@@ -11,10 +16,15 @@ public class AskService {
 
     private final ChatClient chatClient;
     private final PortfolioContentService portfolioContentService;
+    private final Resource systemPromptResource;
 
-    public AskService(ChatClient.Builder chatClientBuilder, PortfolioContentService portfolioContentService) {
+    public AskService(
+            ChatClient.Builder chatClientBuilder,
+            PortfolioContentService portfolioContentService,
+            @Value("classpath:/prompts/system.st") Resource systemPromptResource) {
         this.chatClient = chatClientBuilder.build();
         this.portfolioContentService = portfolioContentService;
+        this.systemPromptResource = systemPromptResource;
     }
 
     public String ask(String question) {
@@ -30,7 +40,6 @@ public class AskService {
         if (context.isBlank()) {
             return FALLBACK_SYSTEM_PROMPT;
         }
-        return "You are an assistant answering questions about Akhil Maram's professional background. "
-                + "Use the following information:\n" + context;
+        return new SystemPromptTemplate(systemPromptResource).render(Map.of("Context", context));
     }
 }
