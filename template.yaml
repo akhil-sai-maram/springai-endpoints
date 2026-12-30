@@ -1,0 +1,89 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  skills-chatbot: Spring Boot + Spring AI backend for the portfolio chatbot.
+  Runs on AWS Lambda via the AWS Lambda Web Adapter (no code changes to the
+  Spring Boot app itself), exposed through a Lambda Function URL (no API
+  Gateway, so there's no extra per-request cost beyond Lambda's own pricing).
+  Designed to stay within the AWS Lambda free tier (1M requests + 400,000
+  GB-seconds/month, permanent — not a 12-month trial).
+
+Parameters:
+  GoogleAiApiKey:
+    Type: String
+    NoEcho: true
+    Description: >
+      API key for Spring AI's Google GenAI chat model
+      (spring.ai.google.genai.api-key). Provide at deploy time; never commit
+      this value.
+  GithubToken:
+    Type: String
+    NoEcho: true
+    Description: >
+      Read-only, repo-scoped GitHub PAT used to fetch portfolio-webpage's
+      resource JSON files via the GitHub Contents API
+      (portfolio.github.token). Provide at deploy time; never commit this
+      value.
+  CorsAllowedOrigin:
+    Type: String
+    Default: https://akhil-maram.vercel.app
+    Description: >
+      Origin allowed to call this API (app.cors.allowed-origin) — the
+      deployed portfolio-webpage site. Do not set this to a localhost value
+      for a production deployment.
+  RateLimitPerMinute:
+    Type: Number
+    Default: 10
+    Description: Max /ask requests per client IP per minute (app.rate-limit.requests-per-minute).
+
+Resources:
+  SkillsChatbotFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      # SAM's default per-runtime Java build expects a compiled handler
+      # class, not a shell-script entrypoint. This Makefile target builds
+      # the Spring Boot jar with Gradle instead. See ./Makefile.
+      BuildMethod: makefile
+    Properties:
+      Handler: run.sh
+      Runtime: java25
+      Architectures:
+        - arm64
+      CodeUri: .
+      MemorySize: 1024
+      Timeout: 30
+      # Publishes an immutable version + "live" alias on every deploy.
+      # Required for SnapStart, which can only apply to published versions.
+      AutoPublishAlias: live
+      SnapStart:
+        ApplyOn: PublishedVersions
+      Layers:
+        # AWS Lambda Web Adapter: runs the Spring Boot app as a normal HTTP
+        # server and bridges Lambda Function URL invocations to it.
+        - !Sub arn:aws:lambda:${AWS::Region}:753240598075:layer:LambdaAdapterLayerArm64:30
+      Environment:
+        Variables:
+          AWS_LAMBDA_EXEC_WRAPPER: /opt/bootstrap
+          PORT: '8080'
+          GOOGLE_AI_API_KEY: !Ref GoogleAiApiKey
+          GITHUB_TOKEN: !Ref GithubToken
+          # Spring Boot relaxed binding maps APP_CORS_ALLOWED_ORIGIN ->
+          # app.cors.allowed-origin, and APP_RATE_LIMIT_REQUESTS_PER_MINUTE
+          # -> app.rate-limit.requests-per-minute, with no code changes.
+          APP_CORS_ALLOWED_ORIGIN: !Ref CorsAllowedOrigin
+          APP_RATE_LIMIT_REQUESTS_PER_MINUTE: !Ref RateLimitPerMinute
+      FunctionUrlConfig:
+        AuthType: NONE
+        Cors:
+          AllowOrigins:
+            - !Ref CorsAllowedOrigin
+          AllowMethods:
+            - POST
+          AllowHeaders:
+            - content-type
+          MaxAge: 300
+
+Outputs:
+  SkillsChatbotUrl:
+    Description: Public HTTPS endpoint for the skills-chatbot backend (point REACT_APP_SKILLS_CHATBOT_URL at this).
+    Value: !GetAtt SkillsChatbotFunctionUrl.FunctionUrl
