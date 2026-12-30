@@ -35,10 +35,6 @@ public class PortfolioContentService implements ApplicationRunner {
         cachedContext.set(buildContext());
     }
 
-    /**
-     * Returns the cached, combined portfolio context (resume text + JSON resource data).
-     * Returns an empty string if fetching failed entirely or has not yet completed.
-     */
     public String getContext() {
         return cachedContext.get();
     }

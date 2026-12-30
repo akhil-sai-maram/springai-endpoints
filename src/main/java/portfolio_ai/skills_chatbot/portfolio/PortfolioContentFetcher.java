@@ -19,12 +19,6 @@ public class PortfolioContentFetcher {
         this.properties = properties;
     }
 
-    /**
-     * Fetches the resume PDF from its public, unauthenticated URL.
-     *
-     * @return the raw PDF bytes
-     * @throws PortfolioContentFetchException if the request fails or returns a non-2xx status
-     */
     public byte[] fetchResumePdf() {
         try {
             return restClient.get()

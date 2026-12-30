@@ -8,13 +8,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class PdfTextExtractor {
 
-    /**
-     * Extracts plain text from a PDF's raw bytes.
-     *
-     * @param pdfBytes the raw PDF file content
-     * @return the extracted plain text
-     * @throws PortfolioContentFetchException if the PDF cannot be parsed
-     */
     public String extractText(byte[] pdfBytes) {
         try (PDDocument document = Loader.loadPDF(pdfBytes)) {
             return new PDFTextStripper().getText(document);
