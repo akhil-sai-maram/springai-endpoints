@@ -1,11 +1,16 @@
 package portfolio_ai.skills_chatbot.portfolio;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
 @Component
 public class PortfolioContentFetcher {
+
+    private static final Logger log = LoggerFactory.getLogger(PortfolioContentFetcher.class);
 
     private static final String GITHUB_API_VERSION = "2022-11-28";
     private static final MediaType GITHUB_RAW_MEDIA_TYPE =
@@ -46,6 +51,10 @@ public class PortfolioContentFetcher {
                     .header("X-GitHub-Api-Version", GITHUB_API_VERSION)
                     .retrieve()
                     .body(String.class);
+        } catch (HttpClientErrorException.Unauthorized | HttpClientErrorException.Forbidden e) {
+            log.error("GitHub API rejected the request for {} with status {}. GITHUB_TOKEN may be invalid or expired.",
+                    filename, e.getStatusCode());
+            throw new PortfolioContentFetchException("Failed to fetch " + filename + " from GitHub", e);
         } catch (Exception e) {
             throw new PortfolioContentFetchException("Failed to fetch " + filename + " from GitHub", e);
         }

@@ -1,7 +1,13 @@
 package portfolio_ai.skills_chatbot.portfolio;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
@@ -19,6 +25,7 @@ class PortfolioContentFetcherTest {
 
     private MockRestServiceServer mockServer;
     private PortfolioContentFetcher fetcher;
+    private ListAppender<ILoggingEvent> logAppender;
 
     private static final PortfolioProperties PROPERTIES = new PortfolioProperties(
             "https://example.com/cv.pdf",
@@ -30,6 +37,15 @@ class PortfolioContentFetcherTest {
         RestClient.Builder builder = RestClient.builder();
         mockServer = MockRestServiceServer.bindTo(builder).build();
         fetcher = new PortfolioContentFetcher(builder, PROPERTIES);
+
+        logAppender = new ListAppender<>();
+        logAppender.start();
+        ((Logger) LoggerFactory.getLogger(PortfolioContentFetcher.class)).addAppender(logAppender);
+    }
+
+    @AfterEach
+    void tearDown() {
+        ((Logger) LoggerFactory.getLogger(PortfolioContentFetcher.class)).detachAppender(logAppender);
     }
 
     @Test
@@ -77,5 +93,37 @@ class PortfolioContentFetcherTest {
 
         assertThatThrownBy(() -> fetcher.fetchJsonResource("experience_data.json"))
                 .isInstanceOf(PortfolioContentFetchException.class);
+    }
+
+    @Test
+    void fetchJsonResourceLogsErrorMentioningGithubTokenOn401() {
+        mockServer.expect(requestTo(
+                        "https://api.github.com/repos/test-owner/test-repo/contents/src/resources/experience_data.json?ref=main"))
+                .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
+
+        assertThatThrownBy(() -> fetcher.fetchJsonResource("experience_data.json"))
+                .isInstanceOf(PortfolioContentFetchException.class);
+
+        assertThat(logAppender.list)
+                .anySatisfy(event -> {
+                    assertThat(event.getLevel()).isEqualTo(Level.ERROR);
+                    assertThat(event.getFormattedMessage()).contains("GITHUB_TOKEN");
+                });
+    }
+
+    @Test
+    void fetchJsonResourceLogsErrorMentioningGithubTokenOn403() {
+        mockServer.expect(requestTo(
+                        "https://api.github.com/repos/test-owner/test-repo/contents/src/resources/experience_data.json?ref=main"))
+                .andRespond(withStatus(HttpStatus.FORBIDDEN));
+
+        assertThatThrownBy(() -> fetcher.fetchJsonResource("experience_data.json"))
+                .isInstanceOf(PortfolioContentFetchException.class);
+
+        assertThat(logAppender.list)
+                .anySatisfy(event -> {
+                    assertThat(event.getLevel()).isEqualTo(Level.ERROR);
+                    assertThat(event.getFormattedMessage()).contains("GITHUB_TOKEN");
+                });
     }
 }
