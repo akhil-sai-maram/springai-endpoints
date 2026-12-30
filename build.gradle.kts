@@ -24,6 +24,7 @@ dependencies {
 	implementation("org.springframework.ai:spring-ai-starter-model-google-genai")
 	implementation("org.apache.pdfbox:pdfbox:3.0.7")
 	implementation("org.springframework.boot:spring-boot-starter-validation")
+	implementation("com.bucket4j:bucket4j_jdk17-core:8.24.0")
 	testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
