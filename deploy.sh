@@ -9,6 +9,10 @@
 # reads or writes ~/.aws/config or ~/.aws/credentials, so it won't touch any
 # managed/corporate AWS CLI profile already configured on this machine.
 #
+# The built jar is >50MB, which exceeds Lambda's direct zip-upload limit, so
+# this script stages function.zip in S3 first and points update-function-code
+# at the S3 object instead of uploading the bytes directly.
+#
 # Usage:
 #   ./deploy.sh [git-remote] [git-branch]
 #
@@ -17,6 +21,7 @@
 # if present; .env.deploy is gitignored and never committed):
 #   AWS_ACCESS_KEY_ID
 #   AWS_SECRET_ACCESS_KEY
+#   DEPLOY_ARTIFACT_BUCKET  - S3 bucket to stage function.zip in before deploy
 #
 # Optional environment overrides:
 #   FUNCTION_NAME (default: askChatbotFunction)
@@ -46,6 +51,11 @@ if [ -z "${AWS_ACCESS_KEY_ID:-}" ] || [ -z "${AWS_SECRET_ACCESS_KEY:-}" ]; then
   exit 1
 fi
 
+if [ -z "${DEPLOY_ARTIFACT_BUCKET:-}" ]; then
+  echo "error: DEPLOY_ARTIFACT_BUCKET is not set (S3 bucket to stage function.zip in)." >&2
+  exit 1
+fi
+
 echo "==> Pushing ${BRANCH} to ${REMOTE}"
 git push "${REMOTE}" "${BRANCH}"
 
@@ -60,10 +70,15 @@ cp run.sh dist/run.sh
 chmod +x dist/run.sh
 (cd dist && zip -r ../function.zip app.jar run.sh)
 
+echo "==> Uploading function.zip to s3://${DEPLOY_ARTIFACT_BUCKET}"
+aws s3 cp function.zip "s3://${DEPLOY_ARTIFACT_BUCKET}/function.zip" \
+  --region "${AWS_REGION}"
+
 echo "==> Updating ${FUNCTION_NAME} in ${AWS_REGION}"
 aws lambda update-function-code \
   --function-name "${FUNCTION_NAME}" \
-  --zip-file fileb://function.zip \
+  --s3-bucket "${DEPLOY_ARTIFACT_BUCKET}" \
+  --s3-key function.zip \
   --region "${AWS_REGION}"
 
 echo "==> Waiting for the update to finish applying"
